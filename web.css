@@ -1,0 +1,25 @@
+.github-file-fields, .paper-link-form {
+  display: grid;
+  align-items: end;
+  gap: .75rem;
+}
+
+.github-file-fields {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: .8rem;
+  border: 1px solid #dce4d6;
+  border-radius: .65rem;
+  background: #f7faf7;
+}
+
+.github-file-fields .button, .paper-link-form .button { min-height: 2.73rem; }
+.paper-link-form { grid-template-columns: minmax(9rem, 1fr) minmax(12rem, 2fr) auto; padding: 1rem; margin-top: 1rem; }
+.paper-link-form .form-error { grid-column: 1 / -1; margin: 0; }
+.paper-links-panel { margin-top: .85rem; }
+.paper-link-row { grid-template-columns: minmax(0, 1fr) auto; }
+.paper-link-row .attachment-name { display: block; color: var(--green); }
+
+@media (max-width: 45rem) {
+  .paper-link-form { grid-template-columns: minmax(0, 1fr); }
+  .paper-link-form .button { justify-self: start; }
+}

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f5">
+    <meta name="description" content="四象限待办、Markdown 备注和 GitHub 文件链接。">
+    <link rel="icon" href="./mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./vendor/markdown-it.min.js" defer></script>
+    <link rel="stylesheet" href="./web.css">
+    <script src="./browser-store.js" defer></script>
+    <script src="./app.js" defer></script>
+    <title>待办 OS</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到待办</a>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand sidebar-brand" href="./" data-nav="matrix" aria-label="待办 OS 首页">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg#check"></use></svg></span>
+          <span>待办 <b>OS</b></span>
+        </a>
+
+        <nav class="navigation" aria-label="主导航">
+          <a class="nav-item" href="./" data-nav="matrix" aria-current="page">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#grid"></use></svg>
+            <span>四象限</span>
+          </a>
+          <a class="nav-item" href="./?view=timeline" data-nav="timeline">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#clock"></use></svg>
+            <span>时间排序</span>
+          </a>
+          <a class="nav-item" href="./?view=files" data-nav="files">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#folder"></use></svg>
+            <span>文件链接</span>
+          </a>
+          <a class="nav-item" href="./papers.html">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#book"></use></svg>
+            <span>阅读论文</span>
+          </a>
+          <a class="nav-item" href="./?view=reminders" data-nav="reminders">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#bell"></use></svg>
+            <span>提醒</span>
+            <span class="nav-indicator" id="nav-indicator" hidden></span>
+          </a>
+          <a class="nav-item" href="./?view=completed" data-nav="completed">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#circle-check"></use></svg>
+            <span>已完成</span>
+          </a>
+        </nav>
+
+        <div class="local-status">
+          <span class="storage-dot" id="storage-dot" aria-hidden="true"></span>
+          <span id="storage-status">正在连接…</span>
+        </div>
+      </aside>
+
+      <header class="topbar">
+        <div class="topbar-inner">
+          <p class="topbar-date">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#calendar"></use></svg>
+            <time id="topbar-date"></time>
+          </p>
+          <a class="brand mobile-brand" href="./" data-nav="matrix" aria-label="待办 OS 首页">
+            <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg#check"></use></svg></span>
+            <span>待办 <b>OS</b></span>
+          </a>
+          <div class="topbar-actions">
+            <a class="icon-button notification-button" href="./?view=reminders" data-nav="reminders" aria-label="查看提醒" title="查看提醒">
+              <svg class="icon" aria-hidden="true"><use href="./icons.svg#bell"></use></svg>
+              <span class="notification-dot" id="notification-dot" hidden></span>
+            </a>
+            <button class="button button-primary" id="create-task" type="button" data-create disabled>
+              <svg class="icon" aria-hidden="true"><use href="./icons.svg#plus"></use></svg>
+              新建待办
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace" id="main">
+        <p class="connection-message" id="connection-message" role="status" hidden></p>
+
+        <section id="matrix-view" aria-labelledby="matrix-title">
+          <header class="view-heading matrix-heading">
+            <div>
+              <h1 id="matrix-title">四象限待办</h1>
+              <div class="matrix-heading-details">
+                <p id="matrix-summary">正在加载待办…</p>
+                <p class="drag-help">
+                  <svg class="icon" aria-hidden="true"><use href="./icons.svg#grip"></use></svg>
+                  拖动待办切换象限
+                </p>
+              </div>
+            </div>
+            <div class="filters" role="group" aria-label="筛选四象限待办">
+              <button type="button" data-filter="all" aria-pressed="false">全部</button>
+              <button type="button" data-filter="open" aria-pressed="true">待完成</button>
+            </div>
+          </header>
+          <div class="matrix-canvas">
+            <div class="matrix-axis-top" aria-hidden="true"><span>不紧急</span><span>紧急</span></div>
+            <div class="matrix-axis-side" aria-hidden="true"><span>重要</span><span>不重要</span></div>
+            <div class="matrix-grid" id="matrix-grid" aria-busy="true"></div>
+          </div>
+        </section>
+
+        <div id="ordered-view" hidden>
+          <header class="view-heading">
+            <h1 id="view-title"></h1>
+            <p id="view-description"></p>
+          </header>
+          <div class="section-heading">
+            <span class="section-count" id="section-count"></span>
+            <div class="filters" id="timeline-filters" role="group" aria-label="筛选时间清单">
+              <button type="button" data-filter="open" aria-pressed="true">待完成</button>
+              <button type="button" data-filter="today" aria-pressed="false">今天</button>
+              <button type="button" data-filter="all" aria-pressed="false">全部</button>
+            </div>
+            <button class="text-button" type="button" id="read-reminders" hidden>标为已读</button>
+          </div>
+          <div class="timeline-groups" id="timeline-groups" hidden></div>
+          <div class="panel task-panel" id="task-panel" aria-busy="true">
+            <ul class="task-list" id="task-list"></ul>
+            <div id="task-empty" class="task-empty">
+              <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg#list"></use></svg></span>
+              <strong id="empty-title">正在加载待办…</strong>
+              <p id="empty-description" hidden></p>
+              <button class="button button-secondary" type="button" id="empty-create" data-create hidden>
+                <svg class="icon" aria-hidden="true"><use href="./icons.svg#plus"></use></svg>
+                新建待办
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <section id="files-view" aria-labelledby="files-title" hidden>
+          <header class="view-heading">
+            <h1 id="files-title">文件链接</h1>
+            <p>打开待办中保存的 GitHub 文件。</p>
+          </header>
+          <div class="section-heading files-toolbar">
+            <span class="section-count" id="files-count" role="status"></span>
+            <label class="files-search" for="files-search">
+              <svg class="icon" aria-hidden="true"><use href="./icons.svg#search"></use></svg>
+              <span class="visually-hidden">搜索文件或待办</span>
+              <input id="files-search" type="search" placeholder="搜索文件或待办">
+            </label>
+          </div>
+          <div class="panel files-panel">
+            <ul class="attachment-list" id="files-list" aria-label="待办文件链接"></ul>
+            <div class="task-empty" id="files-empty">
+              <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg#folder"></use></svg></span>
+              <strong id="files-empty-title">正在加载文件…</strong>
+              <p id="files-empty-message"></p>
+              <a class="button button-secondary" id="files-empty-link" href="./" data-nav="matrix" hidden>查看待办</a>
+            </div>
+          </div>
+        </section>
+
+        <div class="sample-note" id="sample-note" hidden>
+          <span>含示例待办</span>
+          <button class="text-button" type="button" data-action="clear-examples">清除示例</button>
+        </div>
+      </main>
+    </div>
+
+    <dialog class="dialog task-dialog" id="task-dialog" aria-labelledby="dialog-title">
+      <form id="task-form" novalidate>
+        <div class="dialog-heading">
+          <div class="dialog-title-copy">
+            <h2 id="dialog-title">新建待办</h2>
+            <p id="dialog-task-name" hidden></p>
+          </div>
+          <button class="icon-button close-button" type="button" data-close="task-dialog" aria-label="关闭">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#x"></use></svg>
+          </button>
+        </div>
+        <div class="editor-tabs" id="editor-tabs" role="tablist" aria-label="待办内容">
+          <button id="editor-tab-details" type="button" role="tab" data-editor-tab="details" aria-controls="editor-pane-details" aria-selected="true">详情</button>
+          <button id="editor-tab-notes" type="button" role="tab" data-editor-tab="notes" aria-controls="editor-pane-notes" aria-selected="false" tabindex="-1">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#bookmark"></use></svg>备注
+          </button>
+          <button id="editor-tab-files" type="button" role="tab" data-editor-tab="files" aria-controls="editor-pane-files" aria-selected="false" tabindex="-1">文件链接<span class="editor-file-count" id="editor-file-count" hidden></span></button>
+        </div>
+        <fieldset id="editor-fields" class="editor-fields">
+          <section class="form-fields" id="editor-pane-details" role="tabpanel" aria-labelledby="editor-tab-details">
+            <label class="field" for="task-title">
+              <span>待办名称</span>
+              <input id="task-title" name="title" type="text" placeholder="例如：整理本周工作计划" maxlength="100" required autofocus>
+            </label>
+            <div class="field-grid">
+              <label class="field" for="task-category">
+                <span>领域</span>
+                <select id="task-category" name="category">
+                  <option value="personal">个人</option>
+                  <option value="work">工作</option>
+                  <option value="life">生活</option>
+                </select>
+              </label>
+              <label class="field" for="task-quadrant">
+                <span>象限</span>
+                <select id="task-quadrant" name="quadrant">
+                  <option value="urgent-important">重要且紧急</option>
+                  <option value="important">重要不紧急</option>
+                  <option value="urgent">紧急不重要</option>
+                  <option value="later">不重要不紧急</option>
+                </select>
+              </label>
+            </div>
+            <label class="field" for="task-time">
+              <span>计划时间 <span class="field-optional">可选</span></span>
+              <input id="task-time" name="scheduledAt" type="datetime-local">
+            </label>
+            <label class="reminder-setting" for="task-remind">
+              <span class="reminder-setting-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg#bell"></use></svg></span>
+              <span class="reminder-setting-copy">
+                <strong>到时提醒</strong>
+                <span id="reminder-help">设置计划时间后可开启</span>
+              </span>
+              <input class="toggle" id="task-remind" name="remind" type="checkbox" aria-describedby="reminder-help" disabled>
+            </label>
+          </section>
+          <section class="note-pane" id="editor-pane-notes" role="tabpanel" aria-labelledby="editor-tab-notes" hidden>
+            <div class="note-toolbar">
+              <div class="note-format" id="note-format" role="group" aria-label="插入 Markdown 格式">
+                <button type="button" data-note-format="heading">标题</button>
+                <button type="button" data-note-format="bold">加粗</button>
+                <button type="button" data-note-format="list">列表</button>
+                <button type="button" data-note-format="code">代码</button>
+              </div>
+              <div class="filters" role="group" aria-label="备注显示方式">
+                <button type="button" data-note-mode="write" aria-pressed="true">编辑</button>
+                <button type="button" data-note-mode="compare" aria-pressed="false">对照</button>
+                <button type="button" data-note-mode="preview" aria-pressed="false">阅读</button>
+              </div>
+            </div>
+            <div class="note-spread" id="note-spread" data-mode="write">
+              <div class="note-writing note-page" id="note-writing">
+                <label class="note-page-heading" for="task-notes">Markdown 备注</label>
+                <textarea id="task-notes" name="notes" rows="14" maxlength="20000" spellcheck="false" placeholder="写下这条待办的进展、思路或下一步…"></textarea>
+              </div>
+              <div class="note-reading" id="note-reading" hidden>
+                <nav class="note-bookmarks" id="note-bookmarks" aria-label="备注书签" hidden>
+                  <h3><svg class="icon" aria-hidden="true"><use href="./icons.svg#bookmark"></use></svg>书签</h3>
+                  <ul id="note-bookmark-list"></ul>
+                </nav>
+                <div class="note-page note-document">
+                  <p class="note-page-heading">预览</p>
+                  <div class="markdown-preview" id="note-preview" aria-label="备注预览" tabindex="0"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="editor-attachments" id="editor-pane-files" role="tabpanel" aria-labelledby="editor-tab-files" hidden>
+            <div class="github-file-fields">
+              <label class="field" for="github-file-url">
+                <span>GitHub 文件链接</span>
+                <input type="url" id="github-file-url" inputmode="url" maxlength="4096" placeholder="https://github.com/…" autocomplete="off">
+              </label>
+              <button class="button button-secondary" id="add-github-file" type="button">添加链接</button>
+            </div>
+            <ul class="attachment-list editor-file-list" id="editor-file-list" aria-label="此待办的文件链接"></ul>
+            <p class="editor-file-empty" id="editor-file-empty">暂无文件链接</p>
+          </section>
+        </fieldset>
+        <p class="form-error" id="task-form-error" role="alert" hidden></p>
+        <p class="form-progress" id="task-form-progress" role="status" hidden></p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-close="task-dialog">取消</button>
+          <button class="button button-primary" id="save-task" type="submit">创建待办</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+      <form id="confirm-form">
+        <span class="confirm-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg#trash"></use></svg></span>
+        <div class="dialog-heading">
+          <h2 id="confirm-title">删除待办？</h2>
+          <button class="icon-button close-button" type="button" data-close="confirm-dialog" aria-label="关闭">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#x"></use></svg>
+          </button>
+        </div>
+        <p class="confirm-description" id="confirm-description"></p>
+        <p class="form-error" id="confirm-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="button button-secondary" type="button" data-close="confirm-dialog" autofocus>取消</button>
+          <button class="button button-danger" id="confirm-button" type="submit">删除</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast-stack" id="toast-stack" aria-live="polite" aria-relevant="additions"></div>
+  </body>
+</html>

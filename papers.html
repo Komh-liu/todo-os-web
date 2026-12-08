@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8f5">
+    <link rel="icon" href="./mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./web.css">
+    <script src="./paper-links.js" defer></script>
+    <title>阅读论文 · 待办 OS</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到阅读论文</a>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand sidebar-brand" href="./" aria-label="待办 OS 首页">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg#check"></use></svg></span>
+          <span>待办 <b>OS</b></span>
+        </a>
+        <nav class="navigation" aria-label="主导航">
+          <a class="nav-item" href="./" data-nav="matrix">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#grid"></use></svg>
+            <span>四象限</span>
+          </a>
+          <a class="nav-item" href="./?view=timeline" data-nav="timeline">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#clock"></use></svg>
+            <span>时间排序</span>
+          </a>
+          <a class="nav-item" href="./?view=files" data-nav="files">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#folder"></use></svg>
+            <span>文件链接</span>
+          </a>
+          <a class="nav-item" href="./papers.html" aria-current="page">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#book"></use></svg>
+            <span>阅读论文</span>
+          </a>
+          <a class="nav-item" href="./?view=reminders" data-nav="reminders">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#bell"></use></svg>
+            <span>提醒</span>
+          </a>
+          <a class="nav-item" href="./?view=completed" data-nav="completed">
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg#circle-check"></use></svg>
+            <span>已完成</span>
+          </a>
+        </nav>
+        <div class="local-status"><span class="storage-dot online" aria-hidden="true"></span> 浏览器储存</div>
+      </aside>
+      <header class="topbar">
+        <div class="topbar-inner">
+          <a class="brand mobile-brand" href="./" aria-label="待办 OS 首页">
+            <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg#check"></use></svg></span>
+            <span>待办 <b>OS</b></span>
+          </a>
+        </div>
+      </header>
+      <main class="workspace" id="main">
+        <header class="view-heading">
+          <h1>阅读论文</h1>
+          <p>保存论文、解读和译文的网页链接。</p>
+        </header>
+        <form class="panel paper-link-form" id="paper-link-form">
+          <label class="field" for="paper-title">
+            <span>标题</span>
+            <input id="paper-title" required maxlength="180" autocomplete="off" placeholder="例如 Huginn 中文解读">
+          </label>
+          <label class="field" for="paper-url">
+            <span>网页链接</span>
+            <input id="paper-url" type="url" maxlength="4096" autocomplete="off" required placeholder="https://…">
+          </label>
+          <button class="button button-primary" type="submit">保存链接</button>
+          <p class="form-error" id="paper-link-error" role="alert" hidden></p>
+        </form>
+        <div class="panel paper-links-panel">
+          <ul class="attachment-list" id="paper-links" aria-label="论文阅读链接"></ul>
+          <p class="task-empty" id="paper-empty">暂无论文链接</p>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>
