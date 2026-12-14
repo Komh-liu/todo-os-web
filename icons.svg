@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="sync" viewBox="0 0 24 24">
+    <path d="M3 11a9 9 0 0 1 15-5l2.3 2.3M20.3 3.7v4.6h-4.6M21 13a9 9 0 0 1-15 5l-2.3-2.3m0 4.6v-4.6h4.6"/>
+  </symbol>
   <symbol id="check" viewBox="0 0 24 24">
     <path d="m5 12 4.5 4.5L19 7"/>
   </symbol>

@@ -1,5 +1,8 @@
 const element = (id) => document.getElementById(id);
 const browserStore = window.todoPages;
+const reader = browserStore?.reader;
+const viewingSnapshot = Boolean(reader?.active);
+document.body.toggleAttribute("data-snapshot", viewingSnapshot);
 const remote = document.body.hasAttribute("data-remote");
 const categoryNames = { work: "工作", personal: "个人", life: "生活" };
 const quadrants = {
@@ -51,7 +54,7 @@ let connected = false;
 let desktopReminders = false;
 let displayedDate;
 let displayedMinute;
-let refreshInProgress = false;
+let activeRefresh;
 let editorTask = null;
 let editorTab = "details";
 let pendingFiles = [];
@@ -60,6 +63,7 @@ let nativeOpenExtensions = new Set();
 let confirmAction = null;
 let matrixDrag = null;
 let suppressPointerClick = false;
+let syncStatus;
 
 function node(tag, className, label) {
   const result = document.createElement(tag);
@@ -73,7 +77,7 @@ function icon(name) {
   svg.setAttribute("class", "icon");
   svg.setAttribute("aria-hidden", "true");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", (browserStore ? "./icons.svg#" : "/icons.svg#") + name);
+  use.setAttribute("href", (browserStore ? "./icons.svg?v=sync1#" : "/icons.svg#") + name);
   svg.append(use);
   return svg;
 }
@@ -167,6 +171,11 @@ function taskRow(task, compact = false) {
   toggle.setAttribute("aria-checked", String(task.completed));
   toggle.setAttribute("aria-label", (task.completed ? "恢复为待完成：" : "标记完成：") + task.title);
   toggle.title = task.completed ? "恢复为待完成" : "标记完成";
+  if (viewingSnapshot) {
+    toggle.disabled = true;
+    toggle.title = task.completed ? "已完成" : "待完成";
+    toggle.setAttribute("aria-label", toggle.title + "：" + task.title);
+  }
   toggle.append(icon("check"));
 
   const details = node("div", "task-details");
@@ -174,6 +183,10 @@ function taskRow(task, compact = false) {
   name.textContent = task.title;
   name.setAttribute("aria-label", "编辑待办：" + task.title);
   name.title = task.title + " · 编辑";
+  if (viewingSnapshot) {
+    name.setAttribute("aria-label", "查看待办：" + task.title);
+    name.title = task.title + " · 查看";
+  }
   const tags = node("div", "task-meta");
   if (compact) {
     const nameLine = node("div", "task-name-line");
@@ -302,7 +315,7 @@ function renderMatrix(visible) {
 }
 
 function startMatrixDrag(event) {
-  if (!connected || matrixDrag || !event.isPrimary || event.button !== 0) return;
+  if (viewingSnapshot || !connected || matrixDrag || !event.isPrimary || event.button !== 0) return;
   const row = event.target.closest(".task-row[data-task-id]");
   const action = event.target.closest("button")?.dataset.action;
   if (!row || moving.has(row.dataset.taskId)) return;
@@ -472,8 +485,9 @@ function renderOrdered(visible, now) {
     all: ["还没有待办", "添加一项要做的事，开始整理你的计划。"],
   };
   let [emptyTitle, emptyDescription] = emptyStates[emptyScope];
+  if (viewingSnapshot) emptyDescription = emptyScope === "open" ? "切换至「全部」可查看已完成的待办。" : "";
   if (revision < 0) {
-    emptyTitle = connected ? "正在加载待办…" : "正在连接本机服务…";
+    emptyTitle = browserStore || connected ? "正在加载待办…" : "正在连接本机服务…";
     emptyDescription = "";
   }
 
@@ -616,7 +630,8 @@ function render() {
   element("topbar-date").dateTime = displayedDate;
   element("topbar-date").textContent = shortDate.format(now) + " · " + weekday.format(now);
   element("matrix-summary").textContent = revision < 0 ? "正在加载待办…"
-    : tasks.length - completed.length + " 项待完成 · 今天 " + today.length + " 项";
+    : tasks.length - completed.length + " 项待完成 · 今天 " + today.length + " 项"
+      + (completed.length ? " · " + completed.length + " 项已完成" : "");
 
   element("matrix-view").hidden = !matrix;
   element("ordered-view").hidden = matrix || files;
@@ -625,7 +640,8 @@ function render() {
   let viewDescription = "";
   if (timeline) viewDescription = "逾期单列，接下来的待办按计划时间由近到远排列。";
   if (view === "reminders") {
-    viewDescription = browserStore ? "设置计划时间并打开提醒。网页打开时会提示到期事项。"
+    viewDescription = viewingSnapshot ? "查看在 Mac 上设置的提醒。"
+      : browserStore ? "设置计划时间并打开提醒。网页打开时会提示到期事项。"
       : desktopReminders
       ? "到时会在这里提示。保持本机服务运行，也可接收 macOS 通知。"
       : "为待办设置计划时间并开启提醒，到时可在这里查看。";
@@ -680,7 +696,7 @@ function showToast(title, message = "", kind = "success") {
   const toast = node("div", "toast");
   toast.dataset.kind = kind;
   const badge = node("span", "toast-icon");
-  badge.append(icon(kind === "success" || kind === "move" ? "check" : "bell"));
+  badge.append(icon(["success", "move", "refresh"].includes(kind) ? "check" : "bell"));
   const copy = node("span", "toast-copy");
   copy.append(node("strong", "", title));
   if (message) copy.append(node("span", "", message));
@@ -710,7 +726,8 @@ function updateConnection(isOnline) {
     : remote ? "暂时无法连接待办主机，网页会自动重连。"
     : "暂时无法连接本机服务。启动待办 OS 后，网页会自动重连。";
   message.hidden = isOnline;
-  for (const button of document.querySelectorAll("[data-create]")) button.disabled = !isOnline;
+  for (const button of document.querySelectorAll("[data-create]")) button.disabled = !isOnline || viewingSnapshot;
+  updateSyncUI(isOnline);
 }
 
 async function request(path, method = "GET", input) {
@@ -743,6 +760,7 @@ async function request(path, method = "GET", input) {
 
 function applySnapshot(snapshot) {
   if (snapshot.revision < revision) return;
+  syncStatus = snapshot.deviceSync;
   updateConnection(true);
   if (snapshot.revision === revision && displayedMinute === Math.floor(Date.now() / 60000)) return;
 
@@ -752,7 +770,13 @@ function applySnapshot(snapshot) {
   maxAttachmentBytes = snapshot.maxAttachmentBytes ?? maxAttachmentBytes;
   nativeOpenExtensions = new Set(snapshot.nativeOpenExtensions ?? []);
   render();
-  if (element("task-dialog").open) renderEditorFiles();
+  if (element("task-dialog").open) {
+    if (viewingSnapshot) {
+      const current = tasks.find(task => task.id === editorTask?.id);
+      if (!current) element("task-dialog").close();
+      else if (JSON.stringify(current) !== JSON.stringify(editorTask)) openEditor(current, { tab: editorTab });
+    } else renderEditorFiles();
+  }
 
   const newlyDue = tasks.filter((task) => isUnread(task) && announced.get(task.id) !== task.remindedAt);
   for (const task of newlyDue) announced.set(task.id, task.remindedAt);
@@ -760,16 +784,13 @@ function applySnapshot(snapshot) {
   if (newlyDue.length > 1) showToast("有 " + newlyDue.length + " 项待办到时", "打开提醒查看详情。", "reminder");
 }
 
-async function refresh() {
-  if (refreshInProgress) return;
-  refreshInProgress = true;
-  try {
-    applySnapshot(await request("/api/tasks"));
-  } catch {
-    updateConnection(false);
-  } finally {
-    refreshInProgress = false;
-  }
+function refresh() {
+  if (activeRefresh) return activeRefresh;
+  activeRefresh = request("/api/tasks")
+    .then(applySnapshot)
+    .catch(() => updateConnection(false))
+    .finally(() => { activeRefresh = null; });
+  return activeRefresh;
 }
 
 async function change(path, method, input) {
@@ -936,11 +957,12 @@ function stageFileLink() {
 }
 
 function openEditor(task = null, { quadrant = "later", tab = "details" } = {}) {
+  if (viewingSnapshot && !task) return;
   if (!connected) return showToast(browserStore ? "浏览器储存不可用" : "无法连接本机服务", "", "error");
   editorTask = task;
   pendingFiles = [];
   element("task-form").reset();
-  element("dialog-title").textContent = task ? "编辑待办" : "新建待办";
+  element("dialog-title").textContent = viewingSnapshot ? "查看待办" : task ? "编辑待办" : "新建待办";
   element("task-title").value = task?.title ?? "";
   element("task-category").value = task?.category ?? "personal";
   element("task-quadrant").value = task?.quadrant ?? quadrant;
@@ -952,10 +974,18 @@ function openEditor(task = null, { quadrant = "later", tab = "details" } = {}) {
   updateEditorProgress();
   syncReminderField();
   const defaultNoteMode = matchMedia("(min-width: 44rem)").matches ? "compare" : "write";
-  setNoteMode(tab === "notes" && task?.notes?.trim() ? "preview" : defaultNoteMode);
+  if (viewingSnapshot) {
+    for (const field of document.querySelectorAll("#editor-pane-details input, #editor-pane-details select")) {
+      if (field.type === "text") field.readOnly = true;
+      else field.disabled = true;
+    }
+    element("task-notes").readOnly = true;
+    document.querySelector("#task-dialog .dialog-actions [data-close]").textContent = "关闭";
+  }
+  setNoteMode(viewingSnapshot || (tab === "notes" && task?.notes?.trim()) ? "preview" : defaultNoteMode);
   setEditorTab(tab);
   renderEditorFiles();
-  element("task-dialog").showModal();
+  if (!element("task-dialog").open) element("task-dialog").showModal();
   if (tab !== "details") element("editor-tab-" + tab).focus();
 }
 
@@ -1139,6 +1169,7 @@ for (const dialog of document.querySelectorAll("dialog")) {
 
 element("task-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (viewingSnapshot) return;
   const save = element("save-task");
   if (save.disabled) return;
   formError("task-form-error");
@@ -1285,12 +1316,147 @@ refresh();
 window.setInterval(() => {
   if (!document.hidden) refresh();
 }, 2500);
-window.addEventListener("focus", refresh);
+function refreshLatest() {
+  reader?.invalidate();
+  return refresh();
+}
+window.addEventListener("focus", refreshLatest);
+window.addEventListener("online", refreshLatest);
 if (browserStore) window.addEventListener("storage", refresh);
 window.addEventListener("popstate", () => {
   const current = viewFromLocation();
   navigate(current, defaultScope(current), false);
 });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) refresh();
+  if (!document.hidden) refreshLatest();
+});
+
+function syncDescription() {
+  if (viewingSnapshot) {
+    if (reader.warning) return reader.warning;
+    return reader.updatedAt ? "Mac 上次更新于 " + relativeTime(reader.updatedAt) : "正在读取加密清单…";
+  }
+  if (syncStatus?.state === "retry") return "暂时无法同步，待办已保存在本机，稍后自动重试。";
+  if (syncStatus?.state === "pending") return "正在同步新的修改…";
+  return syncStatus?.updatedAt ? "已同步 · " + relativeTime(syncStatus.updatedAt) : "";
+}
+
+function updateSyncUI(online) {
+  const trigger = element("sync-trigger");
+  trigger.hidden = !(browserStore || syncStatus) || remote;
+  if (trigger.hidden) return;
+  const warning = viewingSnapshot && reader.warning;
+  trigger.toggleAttribute("data-pending", Boolean(warning) || Boolean(syncStatus && syncStatus.state !== "ready"));
+  element("sync-label").textContent = viewingSnapshot ? (warning ? "同步异常" : "同步清单")
+    : browserStore ? "连接 Mac"
+    : syncStatus.state === "retry" ? "等待同步" : syncStatus.state === "pending" ? "同步中" : "设备同步";
+  trigger.title = syncDescription() || "连接 Mac 的待办清单";
+  if (element("sync-dialog").open) element("sync-status").textContent = syncDescription();
+  if (!browserStore) {
+    if (location.hash === "#devices") {
+      history.replaceState(null, "", location.pathname + location.search);
+      openSyncDialog();
+    }
+    return;
+  }
+  element("sync-notice").hidden = false;
+  element("sync-notice-text").textContent = viewingSnapshot
+    ? "Mac 同步清单 · 只读" + (reader.updatedAt ? " · " + relativeTime(reader.updatedAt) + " 更新" : "")
+    : "这份清单只保存在此浏览器。首次连接请扫描 Mac 上的二维码，或打开专属链接。";
+  element("sync-notice-action").textContent = viewingSnapshot ? "刷新" : "如何连接";
+  if (viewingSnapshot) {
+    element("storage-status").textContent = !online || warning ? "等待同步" : "已连接同步清单";
+    element("storage-dot").classList.toggle("online", online && !warning);
+    element("storage-dot").classList.toggle("offline", !online || Boolean(warning));
+    element("connection-message").hidden = !warning && online;
+    element("connection-message").textContent = warning || "同步清单暂不可用。";
+  }
+}
+
+function drawPairingCode({ size, pixels }) {
+  const canvas = element("sync-code");
+  const scale = 8;
+  canvas.width = canvas.height = (size + 8) * scale;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#173c30";
+  for (let i = 0; i < pixels.length; i++) {
+    if (pixels[i] === "1") context.fillRect((i % size + 4) * scale, (Math.floor(i / size) + 4) * scale, scale, scale);
+  }
+  canvas.hidden = false;
+}
+
+async function openSyncDialog() {
+  const dialog = element("sync-dialog");
+  if (dialog.open || remote) return;
+  const link = element("sync-open");
+  const status = element("sync-status");
+  const intro = element("sync-intro");
+  const detail = element("sync-detail");
+  status.textContent = syncDescription();
+  dialog.showModal();
+  if (viewingSnapshot) {
+    element("sync-title").textContent = "Mac 同步清单";
+    intro.textContent = "此设备只读。请在 Mac 本机修改待办，其他已连接的设备会自动更新。";
+    detail.textContent = "断开后会切回此浏览器原来的清单。下次连接需重新扫描二维码或打开专属链接。";
+    element("sync-disconnect").hidden = element("sync-refresh").hidden = false;
+  } else if (browserStore) {
+    element("sync-title").textContent = "连接 Mac 的待办";
+    intro.textContent = "在运行待办 OS 的 Mac 上打开本机网页，点击右上角「设备同步」。手机可用相机扫码，其他电脑可打开复制的专属链接。";
+    detail.textContent = "配对后显示 Mac 的清单。此浏览器原来的待办会保留，可随时切回。";
+    link.href = "http://127.0.0.1:8787/#devices";
+    link.textContent = "在这台 Mac 上配对";
+    link.hidden = false;
+  } else if (syncStatus) {
+    intro.textContent = "用手机相机扫码，或在其他设备上打开专属链接。配对一次后，打开网页版即可查看这份清单。";
+    detail.textContent = "持有链接或二维码的人能查看待办和备注，请勿转发。附件和论文留在本机。";
+    try {
+      const pair = await request("/api/device-sync/pair", "POST", {});
+      if (!dialog.open) return;
+      drawPairingCode(pair);
+      link.href = pair.url;
+      link.hidden = element("sync-copy").hidden = false;
+    } catch {
+      status.textContent = "无法生成配对链接，请检查本机服务并重试。";
+    }
+  }
+}
+
+async function syncNow(button) {
+  button.disabled = true;
+  try {
+    await refreshLatest();
+    if (!element("sync-dialog").open && !reader.warning) {
+      element("toast-stack").querySelector('[data-kind="refresh"]')?.remove();
+      showToast("已刷新同步清单", "", "refresh");
+    } else if (!element("sync-dialog").open) {
+      showToast("未能更新清单", reader.warning, "error");
+    }
+  } finally { button.disabled = false; }
+}
+
+element("sync-trigger").addEventListener("click", openSyncDialog);
+element("sync-notice-action").addEventListener("click", e => viewingSnapshot ? syncNow(e.currentTarget) : openSyncDialog());
+element("sync-refresh").addEventListener("click", e => syncNow(e.currentTarget));
+element("sync-disconnect").addEventListener("click", () => {
+  try { reader.disconnect(); } catch (error) { element("sync-status").textContent = error.message; }
+});
+element("sync-copy").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  try {
+    await navigator.clipboard.writeText(element("sync-open").href);
+    button.textContent = "已复制";
+    setTimeout(() => { button.textContent = "复制专属链接"; }, 2400);
+  } catch {
+    element("sync-status").textContent = "请右键点击「打开同步网页」，选择复制链接。";
+  }
+});
+element("sync-dialog").addEventListener("close", () => {
+  element("sync-open").removeAttribute("href");
+  element("sync-open").hidden = element("sync-copy").hidden = element("sync-code").hidden = true;
+  element("sync-code").width = 0;
+});
+window.addEventListener("hashchange", () => {
+  if (!browserStore && syncStatus && location.hash === "#devices") updateSyncUI(connected);
 });

@@ -23,3 +23,13 @@
   .paper-link-form { grid-template-columns: minmax(0, 1fr); }
   .paper-link-form .button { justify-self: start; }
 }
+
+[data-snapshot] :is([data-create], .drag-help, .task-delete, .drag-handle, .attachment-delete, .note-toolbar, .github-file-fields, #save-task, #read-reminders, #sample-note) { display: none; }
+[data-snapshot] .quadrant-panel .task-list > .task-row { grid-template-columns: 1.15rem minmax(0, 1fr); grid-template-rows: auto; gap: .55rem; padding: .6rem; cursor: default; }
+[data-snapshot] .quadrant-panel .task-details { grid-column: 2; grid-row: 1; }
+[data-snapshot] .quadrant-panel .task-toggle { grid-column: 1; grid-row: 1; }
+[data-snapshot] .task-toggle { opacity: 1; pointer-events: none; }
+[data-snapshot] .task-row { grid-template-columns: 1.35rem minmax(0, 1fr) auto; }
+[data-snapshot] .quadrant-panel .task-name { cursor: pointer; }
+[data-snapshot] .editor-fields :disabled { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); }
+[data-snapshot] .note-reading { margin-top: .75rem; }
