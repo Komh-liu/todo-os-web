@@ -1,7 +1,8 @@
 const element = (id) => document.getElementById(id);
 const browserStore = window.todoPages;
 const reader = browserStore?.reader;
-const viewingSnapshot = Boolean(reader?.active);
+const paired = Boolean(reader?.active);
+const viewingSnapshot = paired && !reader.writable;
 document.body.toggleAttribute("data-snapshot", viewingSnapshot);
 const remote = document.body.hasAttribute("data-remote");
 const categoryNames = { work: "工作", personal: "个人", life: "生活" };
@@ -77,7 +78,7 @@ function icon(name) {
   svg.setAttribute("class", "icon");
   svg.setAttribute("aria-hidden", "true");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", (browserStore ? "./icons.svg?v=sync1#" : "/icons.svg#") + name);
+  use.setAttribute("href", (browserStore ? "./icons.svg?v=sync2#" : "/icons.svg#") + name);
   svg.append(use);
   return svg;
 }
@@ -531,7 +532,7 @@ function attachmentRow(attachment, task, { pending = false, showTask = false } =
   const name = node("strong", "attachment-name", attachment.name);
   name.title = attachment.name;
   const meta = node("div", "attachment-meta");
-  meta.append(node("span", "", browserStore ? "GitHub" : formatFileSize(attachment.size)));
+  meta.append(node("span", "", attachment.url ? "GitHub" : formatFileSize(attachment.size)));
   if (pending) meta.append(node("span", "attachment-pending", browserStore ? "待保存" : "待上传"));
   if (showTask) {
     const taskLink = taskButton("attachment-task-link", "edit-files", task);
@@ -556,7 +557,7 @@ function attachmentRow(attachment, task, { pending = false, showTask = false } =
     remove.append(icon("x"));
     actions.append(remove);
   } else {
-    if (browserStore) {
+    if (attachment.url) {
       const link = node("a", "button button-secondary attachment-open");
       link.href = attachment.url;
       link.target = "_blank";
@@ -572,7 +573,7 @@ function attachmentRow(attachment, task, { pending = false, showTask = false } =
       open.append(icon("external"), "打开");
       actions.append(open);
     }
-    if (!browserStore) {
+    if (!attachment.url) {
       const download = node("a", "icon-button attachment-download");
       download.href = attachmentPath(task.id, attachment.id);
       download.download = attachment.name;
@@ -583,7 +584,7 @@ function attachmentRow(attachment, task, { pending = false, showTask = false } =
     }
     const remove = taskButton("icon-button attachment-delete", "delete-attachment", task);
     remove.dataset.attachmentId = attachment.id;
-    remove.title = browserStore ? "移除链接" : "删除文件";
+    remove.title = attachment.url ? "移除链接" : "删除文件";
     remove.setAttribute("aria-label", remove.title + "：" + attachment.name);
     remove.append(icon("trash"));
     actions.append(remove);
@@ -1212,6 +1213,11 @@ element("task-form").addEventListener("submit", async (event) => {
     if (original) {
       const updates = Object.fromEntries(Object.entries(payload).filter(([key, value]) => original[key] !== value));
       if (Object.hasOwn(updates, "scheduledAt") && !scheduledAt) updates.remind = false;
+      const current = tasks.find(task => task.id === original.id);
+      if (!current) throw new Error("这条待办已被删除。");
+      const conflict = Object.keys(updates).some(key => key !== "fileLinks"
+        && current[key] !== original[key] && current[key] !== updates[key]);
+      if (conflict) throw new Error("另一台设备改动了相同内容。请复制你的修改，重新打开这条待办核对后再保存。");
       if (Object.keys(updates).length) await change("/api/tasks/" + original.id, "PATCH", updates);
     } else {
       const saved = await change("/api/tasks", "POST", payload);
@@ -1332,10 +1338,12 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function syncDescription() {
-  if (viewingSnapshot) {
+  if (paired) {
     if (reader.warning) return reader.warning;
-    return reader.updatedAt ? "Mac 上次更新于 " + relativeTime(reader.updatedAt) : "正在读取加密清单…";
+    return reader.updatedAt ? "最近同步 · " + relativeTime(reader.updatedAt) : "正在读取加密清单…";
   }
+  if (syncStatus?.writable && !syncStatus.online) return "正在连接双向同步服务，连接后请重新打开配对码。";
+  if (syncStatus?.writable && syncStatus.online) return syncStatus.state === "retry" ? "双向同步已连接，备用副本等待更新。" : "双向同步已连接";
   if (syncStatus?.state === "retry") return "暂时无法同步，待办已保存在本机，稍后自动重试。";
   if (syncStatus?.state === "pending") return "正在同步新的修改…";
   return syncStatus?.updatedAt ? "已同步 · " + relativeTime(syncStatus.updatedAt) : "";
@@ -1345,9 +1353,9 @@ function updateSyncUI(online) {
   const trigger = element("sync-trigger");
   trigger.hidden = !(browserStore || syncStatus) || remote;
   if (trigger.hidden) return;
-  const warning = viewingSnapshot && reader.warning;
+  const warning = paired && reader.warning;
   trigger.toggleAttribute("data-pending", Boolean(warning) || Boolean(syncStatus && syncStatus.state !== "ready"));
-  element("sync-label").textContent = viewingSnapshot ? (warning ? "同步异常" : "同步清单")
+  element("sync-label").textContent = paired ? (warning ? "等待连接" : viewingSnapshot ? "只读清单" : "双向同步")
     : browserStore ? "连接 Mac"
     : syncStatus.state === "retry" ? "等待同步" : syncStatus.state === "pending" ? "同步中" : "设备同步";
   trigger.title = syncDescription() || "连接 Mac 的待办清单";
@@ -1360,12 +1368,13 @@ function updateSyncUI(online) {
     return;
   }
   element("sync-notice").hidden = false;
-  element("sync-notice-text").textContent = viewingSnapshot
-    ? "Mac 同步清单 · 只读" + (reader.updatedAt ? " · " + relativeTime(reader.updatedAt) + " 更新" : "")
+  element("sync-notice-text").textContent = paired
+    ? viewingSnapshot ? "旧版只读清单 · 请重新扫描 Mac「设备同步」里的二维码以开启编辑"
+      : reader.online ? "已连接 Mac · 修改会同步到其他设备" : reader.updatedAt ? "备用清单 · " + relativeTime(reader.updatedAt) : "正在连接 Mac…"
     : "这份清单只保存在此浏览器。首次连接请扫描 Mac 上的二维码，或打开专属链接。";
-  element("sync-notice-action").textContent = viewingSnapshot ? "刷新" : "如何连接";
-  if (viewingSnapshot) {
-    element("storage-status").textContent = !online || warning ? "等待同步" : "已连接同步清单";
+  element("sync-notice-action").textContent = paired ? "刷新" : "如何连接";
+  if (paired) {
+    element("storage-status").textContent = !online || warning ? "等待同步" : viewingSnapshot ? "只读 · 已同步" : "已双向同步";
     element("storage-dot").classList.toggle("online", online && !warning);
     element("storage-dot").classList.toggle("offline", !online || Boolean(warning));
     element("connection-message").hidden = !warning && online;
@@ -1396,9 +1405,11 @@ async function openSyncDialog() {
   const detail = element("sync-detail");
   status.textContent = syncDescription();
   dialog.showModal();
-  if (viewingSnapshot) {
+  if (paired) {
     element("sync-title").textContent = "Mac 同步清单";
-    intro.textContent = "此设备只读。请在 Mac 本机修改待办，其他已连接的设备会自动更新。";
+    intro.textContent = viewingSnapshot
+      ? "当前为旧版只读链接。在 Mac 本机点击「设备同步」，用此设备重新扫码即可编辑。"
+      : "与 Mac 共用一份清单，可新增、编辑、拖动和完成待办。保存时 Mac 需要开机联网。";
     detail.textContent = "断开后会切回此浏览器原来的清单。下次连接需重新扫描二维码或打开专属链接。";
     element("sync-disconnect").hidden = element("sync-refresh").hidden = false;
   } else if (browserStore) {
@@ -1409,8 +1420,12 @@ async function openSyncDialog() {
     link.textContent = "在这台 Mac 上配对";
     link.hidden = false;
   } else if (syncStatus) {
-    intro.textContent = "用手机相机扫码，或在其他设备上打开专属链接。配对一次后，打开网页版即可查看这份清单。";
-    detail.textContent = "持有链接或二维码的人能查看待办和备注，请勿转发。附件和论文留在本机。";
+    intro.textContent = syncStatus.writable
+      ? "用手机相机扫码，或在其他设备上打开专属链接。已用过旧版只读链接的设备需重新扫码一次。"
+      : "用手机相机扫码，或在其他设备上打开专属链接查看清单。";
+    detail.textContent = syncStatus.writable
+      ? "持有链接的人可查看、修改和删除待办，请勿转发。Mac 需保持联网，附件和论文留在本机。"
+      : "持有链接的人能查看待办和备注，请勿转发。";
     try {
       const pair = await request("/api/device-sync/pair", "POST", {});
       if (!dialog.open) return;
@@ -1437,7 +1452,7 @@ async function syncNow(button) {
 }
 
 element("sync-trigger").addEventListener("click", openSyncDialog);
-element("sync-notice-action").addEventListener("click", e => viewingSnapshot ? syncNow(e.currentTarget) : openSyncDialog());
+element("sync-notice-action").addEventListener("click", e => paired ? syncNow(e.currentTarget) : openSyncDialog());
 element("sync-refresh").addEventListener("click", e => syncNow(e.currentTarget));
 element("sync-disconnect").addEventListener("click", () => {
   try { reader.disconnect(); } catch (error) { element("sync-status").textContent = error.message; }

@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://raw.githubusercontent.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com https://*.trycloudflare.com; base-uri 'none'; object-src 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f8f5">
     <meta name="description" content="四象限待办、Markdown 备注和 GitHub 文件链接。">
     <link rel="icon" href="./mark.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=sync1">
+    <link rel="stylesheet" href="./styles.css?v=sync2">
     <script src="./vendor/markdown-it.min.js" defer></script>
-    <link rel="stylesheet" href="./web.css?v=sync1">
-    <script src="./sync-reader.js?v=sync1" defer></script>
-    <script src="./browser-store.js?v=sync1" defer></script>
-    <script src="./app.js?v=sync1" defer></script>
+    <link rel="stylesheet" href="./web.css?v=sync2">
+    <script src="./sync-reader.js?v=sync2" defer></script>
+    <script src="./browser-store.js?v=sync2" defer></script>
+    <script src="./app.js?v=sync2" defer></script>
     <title>待办 OS</title>
   </head>
   <body>
@@ -21,34 +21,34 @@
     <div class="app-shell">
       <aside class="sidebar">
         <a class="brand sidebar-brand" href="./" data-nav="matrix" aria-label="待办 OS 首页">
-          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#check"></use></svg></span>
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#check"></use></svg></span>
           <span>待办 <b>OS</b></span>
         </a>
 
         <nav class="navigation" aria-label="主导航">
           <a class="nav-item" href="./" data-nav="matrix" aria-current="page">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#grid"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#grid"></use></svg>
             <span>四象限</span>
           </a>
           <a class="nav-item" href="./?view=timeline" data-nav="timeline">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#clock"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#clock"></use></svg>
             <span>时间排序</span>
           </a>
           <a class="nav-item" href="./?view=files" data-nav="files">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#folder"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#folder"></use></svg>
             <span>文件链接</span>
           </a>
           <a class="nav-item" href="./papers.html">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#book"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#book"></use></svg>
             <span>阅读论文</span>
           </a>
           <a class="nav-item" href="./?view=reminders" data-nav="reminders">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#bell"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#bell"></use></svg>
             <span>提醒</span>
             <span class="nav-indicator" id="nav-indicator" hidden></span>
           </a>
           <a class="nav-item" href="./?view=completed" data-nav="completed">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#circle-check"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#circle-check"></use></svg>
             <span>已完成</span>
           </a>
         </nav>
@@ -62,24 +62,24 @@
       <header class="topbar">
         <div class="topbar-inner">
           <p class="topbar-date">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#calendar"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#calendar"></use></svg>
             <time id="topbar-date"></time>
           </p>
           <a class="brand mobile-brand" href="./" data-nav="matrix" aria-label="待办 OS 首页">
-            <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#check"></use></svg></span>
+            <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#check"></use></svg></span>
             <span>待办 <b>OS</b></span>
           </a>
           <div class="topbar-actions">
             <button class="button button-secondary sync-trigger" type="button" id="sync-trigger" hidden aria-haspopup="dialog">
-              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#sync"></use></svg>
+              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#sync"></use></svg>
               <span id="sync-label">设备同步</span>
             </button>
             <a class="icon-button notification-button" href="./?view=reminders" data-nav="reminders" aria-label="查看提醒" title="查看提醒">
-              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#bell"></use></svg>
+              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#bell"></use></svg>
               <span class="notification-dot" id="notification-dot" hidden></span>
             </a>
             <button class="button button-primary" id="create-task" type="button" data-create disabled>
-              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#plus"></use></svg>
+              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#plus"></use></svg>
               新建待办
             </button>
           </div>
@@ -100,7 +100,7 @@
               <div class="matrix-heading-details">
                 <p id="matrix-summary">正在加载待办…</p>
                 <p class="drag-help">
-                  <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#grip"></use></svg>
+                  <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#grip"></use></svg>
                   拖动待办切换象限
                 </p>
               </div>
@@ -135,11 +135,11 @@
           <div class="panel task-panel" id="task-panel" aria-busy="true">
             <ul class="task-list" id="task-list"></ul>
             <div id="task-empty" class="task-empty">
-              <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#list"></use></svg></span>
+              <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#list"></use></svg></span>
               <strong id="empty-title">正在加载待办…</strong>
               <p id="empty-description" hidden></p>
               <button class="button button-secondary" type="button" id="empty-create" data-create hidden>
-                <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#plus"></use></svg>
+                <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#plus"></use></svg>
                 新建待办
               </button>
             </div>
@@ -154,7 +154,7 @@
           <div class="section-heading files-toolbar">
             <span class="section-count" id="files-count" role="status"></span>
             <label class="files-search" for="files-search">
-              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#search"></use></svg>
+              <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#search"></use></svg>
               <span class="visually-hidden">搜索文件或待办</span>
               <input id="files-search" type="search" placeholder="搜索文件或待办">
             </label>
@@ -162,7 +162,7 @@
           <div class="panel files-panel">
             <ul class="attachment-list" id="files-list" aria-label="待办文件链接"></ul>
             <div class="task-empty" id="files-empty">
-              <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#folder"></use></svg></span>
+              <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#folder"></use></svg></span>
               <strong id="files-empty-title">正在加载文件…</strong>
               <p id="files-empty-message"></p>
               <a class="button button-secondary" id="files-empty-link" href="./" data-nav="matrix" hidden>查看待办</a>
@@ -182,7 +182,7 @@
         <div class="dialog-heading">
           <h2 id="sync-title">设备同步</h2>
           <button class="icon-button close-button" type="submit" aria-label="关闭">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#x"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#x"></use></svg>
           </button>
         </div>
         <p id="sync-intro"></p>
@@ -206,13 +206,13 @@
             <p id="dialog-task-name" hidden></p>
           </div>
           <button class="icon-button close-button" type="button" data-close="task-dialog" aria-label="关闭">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#x"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#x"></use></svg>
           </button>
         </div>
         <div class="editor-tabs" id="editor-tabs" role="tablist" aria-label="待办内容">
           <button id="editor-tab-details" type="button" role="tab" data-editor-tab="details" aria-controls="editor-pane-details" aria-selected="true">详情</button>
           <button id="editor-tab-notes" type="button" role="tab" data-editor-tab="notes" aria-controls="editor-pane-notes" aria-selected="false" tabindex="-1">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#bookmark"></use></svg>备注
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#bookmark"></use></svg>备注
           </button>
           <button id="editor-tab-files" type="button" role="tab" data-editor-tab="files" aria-controls="editor-pane-files" aria-selected="false" tabindex="-1">文件链接<span class="editor-file-count" id="editor-file-count" hidden></span></button>
         </div>
@@ -246,7 +246,7 @@
               <input id="task-time" name="scheduledAt" type="datetime-local">
             </label>
             <label class="reminder-setting" for="task-remind">
-              <span class="reminder-setting-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#bell"></use></svg></span>
+              <span class="reminder-setting-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#bell"></use></svg></span>
               <span class="reminder-setting-copy">
                 <strong>到时提醒</strong>
                 <span id="reminder-help">设置计划时间后可开启</span>
@@ -275,7 +275,7 @@
               </div>
               <div class="note-reading" id="note-reading" hidden>
                 <nav class="note-bookmarks" id="note-bookmarks" aria-label="备注书签" hidden>
-                  <h3><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#bookmark"></use></svg>书签</h3>
+                  <h3><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#bookmark"></use></svg>书签</h3>
                   <ul id="note-bookmark-list"></ul>
                 </nav>
                 <div class="note-page note-document">
@@ -308,11 +308,11 @@
 
     <dialog class="dialog confirm-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
       <form id="confirm-form">
-        <span class="confirm-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#trash"></use></svg></span>
+        <span class="confirm-icon"><svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#trash"></use></svg></span>
         <div class="dialog-heading">
           <h2 id="confirm-title">删除待办？</h2>
           <button class="icon-button close-button" type="button" data-close="confirm-dialog" aria-label="关闭">
-            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync1#x"></use></svg>
+            <svg class="icon" aria-hidden="true"><use href="./icons.svg?v=sync2#x"></use></svg>
           </button>
         </div>
         <p class="confirm-description" id="confirm-description"></p>

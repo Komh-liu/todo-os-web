@@ -106,10 +106,7 @@
   function request(path, method, input) {
     const reader = window.todoReader;
     if (!reader) throw new Error("同步模块加载失败，请刷新网页。");
-    if (reader.active) {
-      if (method === "GET" && path === "/api/tasks") return reader.read();
-      throw new Error("当前是 Mac 同步清单，请在 Mac 上修改。");
-    }
+    if (reader.active) return reader.request(path, method, input);
     const run = () => applyRequest(path, method, input);
     return navigator.locks ? navigator.locks.request(key, run) : run();
   }
