@@ -412,6 +412,7 @@ body:has(.task-row.is-drag-source:not(.is-complete)) .drag-preview { border-colo
 .attachment-icon { display: grid; width: 2.3rem; height: 2.3rem; place-items: center; border-radius: .52rem; background: var(--green-soft); color: var(--green); }
 .attachment-icon[data-format="pdf"] { background: #f8edeb; color: #9c5045; }
 .attachment-icon[data-format="slides"] { background: #f8efe4; color: #8a552d; }
+.attachment-icon[data-format="cloud"] { background: #e8f1fa; color: #326690; }
 .attachment-icon .icon { width: 1.18rem; height: 1.18rem; }
 .attachment-copy { min-width: 0; }
 .attachment-name { display: block; overflow: hidden; font-size: .94rem; font-weight: 690; text-overflow: ellipsis; white-space: nowrap; }
@@ -500,6 +501,18 @@ body:has(.task-row.is-drag-source:not(.is-complete)) .drag-preview { border-colo
 .preview-empty { color: var(--muted); }
 .attachment-drop { display: grid; grid-template-columns: 2.35rem minmax(0, 1fr) auto; align-items: center; gap: .66rem; padding: .8rem; border: 1px dashed #b2c4b7; border-radius: .6rem; background: #f7faf7; }
 .attachment-drop.is-over { border-color: var(--green); background: var(--green-soft); }
+.file-link-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .55rem;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: #f7faf7;
+}
+.attachment-drop + .file-link-fields { margin-top: .75rem; }
+.file-link-address { grid-column: 1 / -1; }
+.file-link-fields .button { min-height: 2.73rem; }
 .upload-icon { display: grid; width: 2.3rem; height: 2.3rem; place-items: center; border-radius: .54rem; background: var(--green-soft); color: var(--green); }
 .upload-icon .icon { width: 1.14rem; height: 1.14rem; }
 .upload-copy strong { font-size: .94rem; font-weight: 690; }

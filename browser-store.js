@@ -1,24 +1,6 @@
 (() => {
   const key = "todo-os-web.tasks.v1";
 
-  function fileLink(value) {
-    let url;
-    try { url = new URL(value.trim()); } catch {
-      throw new Error("请粘贴完整的 GitHub 文件链接。");
-    }
-    const parts = url.pathname.split("/").filter(Boolean);
-    const filePage = url.hostname === "github.com" && parts.length >= 5 &&
-      (["blob", "raw"].includes(parts[2]) || (parts[2] === "releases" && parts[3] === "download"));
-    const rawFile = url.hostname === "raw.githubusercontent.com" && parts.length >= 4;
-    if (url.protocol !== "https:" || url.username || url.password || url.port || (!filePage && !rawFile)) {
-      throw new Error("请使用 GitHub 的文件页面、Raw 链接或 Release 附件链接。");
-    }
-    const segment = parts.at(-1);
-    let name = segment;
-    try { name = decodeURIComponent(segment); } catch { /* Keep a literal filename if decoding fails. */ }
-    return { id: crypto.randomUUID(), url: url.href, name: name.slice(0, 240), uploadedAt: new Date().toISOString() };
-  }
-
   function readState() {
     const saved = localStorage.getItem(key);
     if (!saved) return { revision: 0, tasks: [] };
@@ -111,5 +93,5 @@
     return navigator.locks ? navigator.locks.request(key, run) : run();
   }
 
-  window.todoPages = Object.freeze({ fileLink, request, reader: window.todoReader });
+  window.todoPages = Object.freeze({ fileLink: window.todoFileLinks.create, request, reader: window.todoReader });
 })();

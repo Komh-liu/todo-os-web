@@ -78,7 +78,7 @@ function icon(name) {
   svg.setAttribute("class", "icon");
   svg.setAttribute("aria-hidden", "true");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", (browserStore ? "./icons.svg?v=sync2#" : "/icons.svg#") + name);
+  use.setAttribute("href", (browserStore ? "./icons.svg?v=links1#" : "/icons.svg#") + name);
   svg.append(use);
   return svg;
 }
@@ -521,19 +521,22 @@ function attachmentPath(taskId, attachmentId) {
 
 function attachmentRow(attachment, task, { pending = false, showTask = false } = {}) {
   const row = node("li", "attachment-row");
+  const provider = attachment.url ? window.todoFileLinks.provider(attachment.url) : "";
+  const cloud = provider === "科大云盘";
   const picture = node("span", "attachment-icon");
   const dot = attachment.name.lastIndexOf(".");
   const extension = dot > 0 ? attachment.name.slice(dot).toLowerCase() : "";
   if (extension === ".pdf") picture.dataset.format = "pdf";
   if (extension === ".ppt" || extension === ".pptx") picture.dataset.format = "slides";
-  picture.append(icon("file"));
+  if (cloud) picture.dataset.format = "cloud";
+  picture.append(icon(cloud ? "cloud" : "file"));
 
   const copy = node("div", "attachment-copy");
   const name = node("strong", "attachment-name", attachment.name);
   name.title = attachment.name;
   const meta = node("div", "attachment-meta");
-  meta.append(node("span", "", attachment.url ? "GitHub" : formatFileSize(attachment.size)));
-  if (pending) meta.append(node("span", "attachment-pending", browserStore ? "待保存" : "待上传"));
+  meta.append(node("span", "", provider || formatFileSize(attachment.size)));
+  if (pending) meta.append(node("span", "attachment-pending", attachment.url ? "待保存" : "待上传"));
   if (showTask) {
     const taskLink = taskButton("attachment-task-link", "edit-files", task);
     taskLink.textContent = task.title;
@@ -552,7 +555,7 @@ function attachmentRow(attachment, task, { pending = false, showTask = false } =
     remove.type = "button";
     remove.dataset.action = "remove-pending-file";
     remove.dataset.attachmentId = attachment.id;
-    remove.title = browserStore ? "移除待保存链接" : "移除待上传文件";
+    remove.title = attachment.url ? "移除待保存链接" : "移除待上传文件";
     remove.setAttribute("aria-label", remove.title + "：" + attachment.name);
     remove.append(icon("x"));
     actions.append(remove);
@@ -562,8 +565,9 @@ function attachmentRow(attachment, task, { pending = false, showTask = false } =
       link.href = attachment.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.setAttribute("aria-label", "在 GitHub 查看：" + attachment.name);
-      link.append(icon("external"), "在 GitHub 查看");
+      const action = cloud ? "在科大云盘打开" : "在 GitHub 查看";
+      link.setAttribute("aria-label", action + "：" + attachment.name);
+      link.append(icon("external"), action);
       actions.append(link);
     } else if (nativeOpenExtensions.has(extension)) {
       const open = taskButton("button button-secondary attachment-open", "open-attachment", task);
@@ -600,6 +604,8 @@ function renderFiles() {
   const files = tasks.flatMap((task) => (task.attachments ?? []).map((attachment) => ({ task, attachment })));
   const filtered = files.filter(({ task, attachment }) =>
     attachment.name.toLocaleLowerCase().includes(query) || task.title.toLocaleLowerCase().includes(query)
+      || (attachment.url && (attachment.url.toLocaleLowerCase().includes(query)
+        || window.todoFileLinks.provider(attachment.url).toLocaleLowerCase().includes(query)))
   );
   filtered.sort((first, second) => second.attachment.uploadedAt.localeCompare(first.attachment.uploadedAt));
   list.replaceChildren(...filtered.map(({ task, attachment }) => attachmentRow(attachment, task, { showTask: true })));
@@ -611,7 +617,7 @@ function renderFiles() {
     : browserStore ? "暂无文件链接" : "暂无附件";
   element("files-empty-message").textContent = revision < 0 ? "" : query
     ? "换个文件名或待办名称试试。"
-    : browserStore ? "打开任意待办，在「文件链接」中添加 GitHub 链接。" : "打开任意待办，在「附件」里添加文件。";
+    : browserStore ? "在待办的「文件链接」中添加科大云盘或 GitHub 链接。" : "在待办的「附件」中添加文件或分享链接。";
   element("files-empty-link").hidden = revision < 0 || Boolean(query);
   restoreTaskFocus(list, focused);
 }
@@ -888,8 +894,8 @@ function renderEditorFiles() {
   const uploadedIds = new Set(attachments.map((file) => file.id));
   const rows = attachments.map((file) => attachmentRow(file, saved));
   for (const item of pendingFiles) {
-    if (!uploadedIds.has(item.id)) {
-      const file = browserStore ? item : { id: item.id, name: item.file.name, size: item.file.size };
+    if (!uploadedIds.has(item.id) && !(item.url && attachments.some(saved => saved.url === item.url))) {
+      const file = item.url ? item : { id: item.id, name: item.file.name, size: item.file.size };
       rows.push(attachmentRow(file, null, { pending: true }));
     }
   }
@@ -938,14 +944,16 @@ function stageAttachments(files) {
   renderEditorFiles();
 }
 
-function stageFileLink() {
-  const field = element("github-file-url");
-  if (!field.value.trim()) return true;
+function stageFileLink(required = false) {
+  const field = element("file-link-url");
+  const title = element("file-link-name");
+  if (!required && !field.value.trim() && !title.value.trim()) return true;
   try {
-    const link = browserStore.fileLink(field.value);
+    const link = window.todoFileLinks.create(field.value, title.value);
     const saved = tasks.find((task) => task.id === editorTask?.id)?.attachments ?? [];
     if (![...saved, ...pendingFiles].some((item) => item.url === link.url)) pendingFiles.push(link);
     field.value = "";
+    title.value = "";
     formError("task-form-error");
     renderEditorFiles();
     return true;
@@ -1020,10 +1028,10 @@ function confirmDeletion(task) {
 function confirmAttachmentDeletion(task, attachment) {
   showConfirmation({
     path: attachmentPath(task.id, attachment.id),
-    result: browserStore ? "已移除链接" : "已删除文件",
-    title: browserStore ? "移除文件链接？" : "删除文件？",
-    description: "将从「" + task.title + "」中" + (browserStore ? "移除" : "删除") + "「" + attachment.name + "」。",
-    buttonLabel: browserStore ? "移除链接" : "删除",
+    result: attachment.url ? "已移除链接" : "已删除文件",
+    title: attachment.url ? "移除文件链接？" : "删除文件？",
+    description: "将从「" + task.title + "」中" + (attachment.url ? "移除" : "删除") + "「" + attachment.name + "」。",
+    buttonLabel: attachment.url ? "移除链接" : "删除",
   });
 }
 
@@ -1071,9 +1079,10 @@ document.addEventListener("click", (event) => {
   }
   if (button.dataset.action === "clear-examples") return confirmDeletion(null);
   if (button.dataset.action === "remove-pending-file") {
+    const removed = pendingFiles.find(item => item.id === button.dataset.attachmentId);
     pendingFiles = pendingFiles.filter((item) => item.id !== button.dataset.attachmentId);
     renderEditorFiles();
-    element(browserStore ? "github-file-url" : "choose-attachments").focus();
+    element(removed?.url ? "file-link-url" : "choose-attachments").focus();
     return;
   }
 
@@ -1133,14 +1142,15 @@ element("editor-pane-notes").addEventListener("click", (event) => {
   heading.scrollIntoView({ block: "start", behavior: "instant" });
 });
 element("task-notes").addEventListener("input", renderNotePreview);
-if (browserStore) {
-  element("add-github-file").addEventListener("click", stageFileLink);
-  element("github-file-url").addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
+element("add-file-link").addEventListener("click", () => stageFileLink(true));
+for (const id of ["file-link-url", "file-link-name"]) {
+  element(id).addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
     event.preventDefault();
-    stageFileLink();
+    stageFileLink(true);
   });
-} else {
+}
+if (!browserStore) {
   element("choose-attachments").addEventListener("click", () => element("attachment-picker").click());
   element("attachment-picker").addEventListener("change", (event) => {
     stageAttachments(event.target.files);
@@ -1174,7 +1184,7 @@ element("task-form").addEventListener("submit", async (event) => {
   const save = element("save-task");
   if (save.disabled) return;
   formError("task-form-error");
-  if (browserStore && !stageFileLink()) return;
+  if (!stageFileLink()) return;
 
   const title = element("task-title").value.trim();
   if (!title || title.length > 100) {
@@ -1204,7 +1214,8 @@ element("task-form").addEventListener("submit", async (event) => {
     remind: Boolean(scheduledAt && element("task-remind").checked),
   };
   const totalFiles = pendingFiles.length;
-  if (browserStore && totalFiles) payload.fileLinks = pendingFiles;
+  const links = pendingFiles.filter(item => item.url);
+  if (links.length) payload.fileLinks = links;
   let uploading = false;
   save.disabled = true;
   element("editor-fields").disabled = true;
@@ -1225,13 +1236,15 @@ element("task-form").addEventListener("submit", async (event) => {
     }
 
     editorTask = { ...payload, id: taskId };
-    if (totalFiles && !browserStore) {
+    pendingFiles = pendingFiles.filter(item => item.file);
+    const uploadCount = pendingFiles.length;
+    if (uploadCount) {
       uploading = true;
       element("dialog-title").textContent = "编辑待办";
       save.textContent = "保存修改";
       for (let index = 0; pendingFiles.length; index++) {
         const { id, file } = pendingFiles[0];
-        updateEditorProgress("正在上传 " + (index + 1) + "/" + totalFiles + " · " + file.name);
+        updateEditorProgress("正在上传 " + (index + 1) + "/" + uploadCount + " · " + file.name);
         const query = new URLSearchParams({ id, name: file.name });
         await change(attachmentPath(taskId) + "?" + query, "POST", file);
         pendingFiles.shift();
@@ -1244,8 +1257,10 @@ element("task-form").addEventListener("submit", async (event) => {
         && (!scheduledAt || dateKey(new Date(scheduledAt)) !== displayedDate)) {
       navigate("timeline", "open");
     }
-    showToast(original ? "已保存修改" : "已添加待办",
-      totalFiles ? (browserStore ? "已保存 " + totalFiles + " 个文件链接" : "已上传 " + totalFiles + " 个附件") : "");
+    const messages = [];
+    if (links.length) messages.push("已保存 " + links.length + " 个文件链接");
+    if (uploadCount) messages.push("已上传 " + uploadCount + " 个附件");
+    showToast(original ? "已保存修改" : "已添加待办", messages.join("，"));
   } catch (error) {
     formError("task-form-error", uploading ? "待办已保存。附件上传失败，可再次保存重试。" + error.message : error.message);
   } finally {
